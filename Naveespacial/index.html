@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+
+    <style>
+        body{
+            width: 96w0px;
+            margin: 0 auto;
+            text-align:center;
+        }
+        canvas {
+            background-color: black; 
+            border: solid yellow 3px;
+        }
+    </style>
+    <script>
+    game = { // Objeto global para almacenar el estado del juego
+        canvas: null,       // Referencia al elemento canvas
+        ctx: null,          // Contexto de dibujo del canvas
+        imagen: null,       // Referencia a la imagen del jugador
+        caratula: null,     // Variable para controlar si se muestra la carátula del juego
+        imagenEnemigo: null,// Referencia a la imagen del enemigo
+        teclaPulsada:null,
+        tecla: [],          // Array para almacenar el estado de las teclas presionadas
+        colorBala: "red",
+        colorBala2: "green",
+        balas_array: new Array(),
+        enemigos_array: new Array(),
+        balasEnemigas_array: new Array(),
+        disparo: false,
+        puntos: 0,
+        finJuego: false,
+        boing: null,
+        disparoJugador: null,
+        intro: null,
+        fin: null,
+
+    }
+    /*
+        Constantemente se llama a la función animar, que a su vez llama a las funciones verificar y pintar.
+        La función verificar se encarga de actualizar la lógica del juego, como el movimiento de las piezas del rompecabezas, 
+        mientras que la función pintar se encarga de dibujar el estado actual del juego en el canvas.
+    */
+    // Constantes para las teclas de control
+    const Key_ENTER = 13;
+    const Key_LEFT = 37;
+    const Key_UP = 38;  
+    const Key_RIGHT = 39;
+    const Key_DOWN = 40;
+    const Key_SPACE = 32;
+
+    //objetos
+    // Constructor para el objeto Bala
+    // Crea una instancia de bala con posición inicial (x, y) y ancho w
+    function bala(x, y, w){
+    
+        this.x=x; // Posición x de la bala en el canvas
+        this.y=y; // Posición y de la bala en el canvas
+        this.w=w; // Ancho de la bala (también se usa como altura)
+        
+        // Método que dibuja la bala del jugador (se mueve hacia arriba)
+        this.dibujar = function(){
+            game.ctx.save(); // Guarda el estado actual del contexto de dibujo
+            game.ctx.fillStyle = game.colorBala; // Establece el color de relleno (rojo) para la bala del jugador
+            game.ctx.fillRect(this.x, this.y, this.w, this.w); // Dibuja un cuadrado que representa la bala
+            this.y=this.y-4; // Mueve la bala hacia arriba restando 4 a la posición y
+            game.ctx.restore(); // Restaura el estado del contexto de dibujo al estado guardado anteriormente
+        };
+
+        // Método que dibuja la bala del enemigo (se mueve hacia abajo)
+        this.disparar = function(){
+            game.ctx.save();
+            game.ctx.fillStyle = game.colorBala2; // Establece el color de relleno (azul) para la bala del enemigo
+            game.ctx.fillRect (this.x,this.y,this.w,this.w); // Dibuja un cuadrado que representa la bala enemiga
+            this.y =this.y + 4; // Mueve la bala hacia abajo sumando 6 a la posición y
+            game.ctx.restore();
+        };
+    }
+
+    // Constructor para el objeto Jugador (nave del jugador)
+    // Recibe la posición x inicial como parámetro
+    function jugador(x){
+    
+        this.x=x; // Posición x del jugador en el canvas
+        this.y=450; // Posición y del jugador (fija en 450, cerca de la parte inferior del canvas)
+        this.w=30;
+        this.h=15;
+        
+        // Método que dibuja la nave del jugador en el canvas
+        // Recibe la nueva posición x como parámetro para actualizar la ubicación
+        this.dibujar = function(x){
+            this.x = x; // Actualiza la posición x del jugador con el valor pasado como argumento
+            game.ctx.drawImage(game.imagen, this.x,this.y, 30, 15); // Dibuja la imagen del jugador en la posición (x, 450) con ancho 30 y alto 15
+        };
+
+    }
+    // Constructor para el objeto Enemigo (invader)
+    // Recibe la posición x e y inicial como parámetros
+    function enemigo(x, y){
+    
+        this.x=x;                   // Posición x del enemigo en el canvas
+        this.y=y;                   // Posición y del enemigo en el canvas
+        this.w=35;                  // Ancho del enemigo
+        this.veces= 0;              // Contador de movimientos antes de cambiar de dirección
+        this.dx =5;                 // Velocidad de movimiento horizontal del enemigo (píxeles por frame)
+        this.ciclos = 0;            // Contador de ciclos para crear un retraso en el movimiento
+        this.num = 14;              // Número de movimientos antes de cambiar de dirección
+        this.figure = true;         // Controla qué frame de animación del enemigo se muestra (alterna entre true/false)
+        this.vive = true;           // Indica si el enemigo está vivo (true) o ha sido destruido (false)
+        
+        // Método que actualiza la posición y dibuja el enemigo en el canvas
+        this.dibujar = function (){
+            // Crea un retraso en el movimiento del enemigo para que no se mueva demasiado rápido
+            if(this.ciclos>30){
+                // Controla los saltos de movimiento del enemigo
+                if(this.veces>this.num){
+                    this.dx *=-1; // Invierte la dirección del movimiento (multiplica la velocidad por -1)
+                    this.veces = 0; // Reinicia el contador de movimientos
+                    this.num = 28; // Aumenta el número de movimientos antes del siguiente cambio de dirección
+                    this.y += 20; // Baja al enemigo 20 píxeles cuando cambia de dirección
+                    this.dx=(this.dx>0)? this.dx++:this.dx--; // Aumenta la velocidad del enemigo cada vez que cambia de dirección
+                }else{
+                    this.x += this.dx; // Actualiza la posición x del enemigo sumando la velocidad de movimiento
+                }
+                this.veces++; // Incrementa el contador de movimientos
+                this.ciclos=0; // Reinicia el contador de ciclos
+                this.figure = !this.figure; // Cambia el estado de figure para alternar entre los dos frames de animación del enemigo
+            }else{
+                this.ciclos++; // Incrementa el contador de ciclos mientras no se cumple la condición de retraso
+            };
+            // Dibuja el enemigo usando uno de los dos frames de la imagen del invader
+            if(this.figure){
+                // Dibuja el primer frame del enemigo (tamaño original 40x30, escalado a 35x30)
+                game.ctx.drawImage(game.imagenEnemigo,0,0,40,30 ,this.x,this.y, 35, 30);
+            }else{
+                // Dibuja el segundo frame del enemigo (desplazado 50px en la imagen original) para crear animación
+                game.ctx.drawImage(game.imagenEnemigo,50,0,35,30 ,this.x,this.y, 35, 30);
+            }
+        };
+    }
+    /*-------------------------------
+    funciones
+    --------------------------------*/
+    // Función que muestra la carátula (pantalla de inicio) del juego
+    // Carga y dibuja la imagen de presentación en el canvas
+    const caratula = () => {
+        let imagen = new Image(); // Crea un nuevo objeto de imagen
+        imagen.src= "imagenes/cara.webp"; // Establece la ruta de la imagen de la carátula
+        imagen.onload = function() { // Función que se ejecuta cuando la imagen se ha cargado completamente
+            game.ctx.drawImage(imagen, 0, 0); // Dibuja la imagen de la carátula en la posición (0,0) del canvas
+        };
+    }
+
+    // Función que maneja el evento de clic en el canvas
+    // Se ejecuta cuando el usuario hace clic para iniciar el juego desde la carátula
+    const selecionar = (e) =>{
+        if (game.caratula){ // Verifica si se está mostrando la carátula del juego
+            inicio(); // Llama a la función inicio para comenzar el juego
+        }
+    }
+
+    // Función que inicializa el juego
+    // Se ejecuta cuando el usuario hace clic en la carátula para comenzar a jugar
+    const inicio = () =>{
+        game.ctx.clearRect(0, 0, game.canvas.width, game.canvas.height); // Limpia todo el canvas
+        game.caratula = false; // Oculta la carátula estableciendo la variable a false
+        game.jugador = new jugador(0); // Crea una nueva instancia del jugador con posición x inicial de 0
+        game.x = game.canvas.width/2; // Posiciona al jugador en el centro horizontal del canvas
+        game.jugador.dibujar(game.x); // Dibuja al jugador en el canvas en la posición calculada
+        animar(); // Inicia el bucle de animación del juego llamando a la función animar
+    }
+
+    // Función principal de animación del juego (game loop)
+    // Se ejecuta aproximadamente 60 veces por segundo usando requestAnimationFrame
+    const animar = () => {
+        if(game.finJuego==false){
+            requestAnimationFrame(animar); // Solicita al navegador que ejecute esta función en el próximo frame de animación
+            verificar(); // Actualiza la lógica del juego (movimientos, disparos, etc.)
+            pintar(); // Dibuja todos los elementos del juego en el canvas
+            colisiones(); // Verifica y maneja las colisiones entre balas y enemigos
+        }else{
+            gameOver();
+        }
+    }
+
+    // Función que detecta colisiones entre las balas del jugador y los enemigos
+    // Utiliza detección de colisión por rectángulos (AABB - Axis-Aligned Bounding Box)
+    const colisiones = () =>{
+        let enemigo, bala;
+        
+        // Itera sobre todos los enemigos en el array
+        for(var i=0; i<game.enemigos_array.length; i++){
+            // Itera sobre todas las balas en el array
+            for(var j=0; j<game.balas_array.length; j++){
+                enemigo = game.enemigos_array[i];
+                bala = game.balas_array[j];
+
+                // Verifica que tanto el enemigo como la bala existan (no sean null)
+                if(enemigo !=null && bala !=null){
+                    // Detecta colisión verificando si la bala está dentro de los límites del enemigo
+                    if((bala.x>enemigo.x) &&                    // Bala está a la derecha del enemigo
+                    (bala.x<enemigo.x+enemigo.w) &&             // Bala está a la izquierda del borde derecho del enemigo
+                    (bala.y>enemigo.y) &&                       // Bala está debajo del enemigo
+                    (bala.y<enemigo.y+enemigo.w)){              // Bala está arriba del borde inferior del enemigo
+                        enemigo.vive = false; // Marca el enemigo como destruido
+                        game.enemigos_array[i] = null; // Elimina el enemigo del array
+                        game.balas_array[j] = null; // Elimina la bala del array
+                        game.disparo = false; // Permite que el jugador dispare nuevamente
+                        game.puntos +=10;
+                        game.boing.play();
+                    }
+                }
+            }
+        }
+        
+        //colision balas enemigas
+
+        for(var j=0; j<game.balasEnemigas_array.length;j++){
+
+            bala=game.balasEnemigas_array[j];
+            if(bala!=null){
+                if((bala.x>game.jugador.x) &&                  
+                    (bala.x<game.jugador.x + game.jugador.w) &&            
+                    (bala.y>game.jugador.y) &&                      
+                    (bala.y<game.jugador.y+game.jugador.h)){
+
+                    gameOver();
+                }
+            }
+        }
+
+    }
+
+    const gameOver =() =>{
+
+        game.ctx.clearRect(0,0,game.canvas.width, game.canvas.height);
+        game.balas_array=[];
+        game.enemigos_array=[];
+        game.balasEnemigas_array=[];
+        game.finJuego=true;
+        game.fin.play();
+        mensaje("Game Over", 100, 60);
+        mensaje("Lograste" + game.puntos + "puntos", 220);
+
+        if(game.puntos > 100 || game.úntos<=200){
+
+            mensaje("casi lo logras", 340);
+
+        }else if(game.puntos>200){ 
+
+            mensaje("felicitaciones",340);
+            
+        }else{
+            mensaje("lo sentimos",340);
+        }
+    }
+
+    const mensaje=(cadena,y,tamano=40)=>{
+        let medio=(game.canvas.width)/2;
+        game.ctx.save();
+        game.ctx.fillStyle ="green";
+        game.ctx.strokeStyle = "blue";
+        game.ctx.textBaseline = "top";
+        game.ctx.font = "bold" + tamano + "px Courier";
+        game.ctx.textAlign = "center";
+        game.ctx.fillText(cadena, medio, y);
+        game.ctx.restore();
+        
+    }
+
+
+
+    // Función que verifica y actualiza la lógica del juego en cada frame
+    // Controla el movimiento del jugador, los límites del canvas y los disparos
+    const verificar=() => {
+        // Movimiento del cañón/jugador con las teclas de flecha izquierda y derecha
+        if(game.tecla[Key_RIGHT]) game.x+=10; // Si la flecha derecha está presionada, mueve el jugador 10 píxeles a la derecha
+        if(game.tecla[Key_LEFT]) game.x-=10; // Si la flecha izquierda está presionada, mueve el jugador 10 píxeles a la izquierda
+
+        // Verificación de límites del canvas para el jugador
+        if(game.x>game.canvas.width-10) game.x=game.canvas.width-10; // Evita que el jugador se salga por el borde derecho
+        if(game.x<0) game.x=10; // Evita que el jugador se salga por el borde izquierdo
+
+        // Disparo del jugador con la barra espaciadora
+        if(game.tecla[Key_SPACE]){
+            // Solo dispara si no hay una bala activa en pantalla (evita disparos continuos)
+            if(game.disparo == false){
+                // Crea una nueva bala en la posición del jugador y la agrega al array de balas
+                game.balas_array.push(new bala(game.jugador.x + 12, game.jugador.y-3, 5));
+                game.tecla[Key_SPACE] = false; // Libera la tecla espacio para evitar disparos múltiples
+                game.disparo=true; // Marca que hay una bala activa en pantalla
+                game.disparoJugador.play();
+            }
+        }
+
+        if(Math.random()> 0,99){
+            
+            dispararEnemigo();
+
+        }
+    }
+
+    // Función que hace que los enemigos disparen balas aleatoriamente
+    // Selecciona uno de los últimos 10 enemigos del array para que dispare
+    const dispararEnemigo=()=>{
+        var ultimos = new Array(); // Array temporal para almacenar los índices de los últimos enemigos
+
+        // Recorre el array de enemigos de forma inversa (de final a inicio)
+        for(var i=game.enemigos_array.length-1;i>0;i--){
+            if(game.enemigos_array[i]!= null){
+                ultimos.push(i); // Agrega el índice del enemigo al array si existe (no es null)
+            }
+            if(ultimos.length == 10)break; // Solo guarda los últimos 10 enemigos
+        }   
+        // Selecciona aleatoriamente uno de los últimos 10 enemigos para que dispare
+        d = ultimos[Math.floor(Math.random()*10)];
+        // Crea una nueva bala enemiga en la posición del enemigo seleccionado
+        game.balasEnemigas_array.push(new bala(game.enemigos_array[d].x+game.enemigos_array[d].w/2,game.enemigos_array[d].y,5));
+    }
+
+    // Función que se encarga de dibujar todos los elementos del juego en el canvas
+    // Limpia el canvas y redibuja: jugador, balas del jugador, balas enemigas y enemigos
+    const pintar = () =>{
+        game.ctx.clearRect(0, 0, game.canvas.width, game.canvas.height); // Limpia todo el canvas antes de redibujar
+
+        score();
+
+        game.jugador.dibujar(game.x); // Dibuja al jugador en el canvas en la posición x actualizada
+
+        // Actualiza y dibuja las balas del jugador
+        for(var i=0; i<game.balas_array.length; i++){
+            if(game.balas_array[i]!=null){
+                game.balas_array[i].dibujar(); // Dibuja la bala en el canvas
+                // Si la bala sale del canvas por la parte superior, la elimina
+                if(game.balas_array[i].y<0) {  
+                    game.disparo =false; // Permite que el jugador dispare nuevamente
+                    game.balas_array[i] = null; // Elimina la bala del array
+                } 
+            } 
+        }
+        
+        // Actualiza y dibuja las balas enemigas
+        for(var i=0; i<game.balasEnemigas_array.length; i++){
+            if(game.balasEnemigas_array[i]!=null){
+                game.balasEnemigas_array[i].disparar(); // Dibuja la bala enemiga en el canvas
+                // Si la bala enemiga sale del canvas por la parte inferior, la elimina
+                if(game.balasEnemigas_array[i].y>game.canvas.height) {       
+                    game.balasEnemigas_array[i] = null; // Elimina la bala del array
+                }
+            } 
+        }
+
+        // Dibuja todos los enemigos que están vivos en el canvas
+        for(var i=0; i<game.enemigos_array.length; i++){
+           if(game.enemigos_array[i]!=null){
+                game.enemigos_array[i].dibujar(); // Dibuja el enemigo en el canvas
+            } 
+        }
+    }
+
+
+
+    //puntajes
+    const score=()=>{
+
+        game.ctx.save();
+        game.ctx.fillStyle = "white";
+        game.ctx.font  ="bold 20px Courier";
+        game.ctx.fillText("SCORE: " + game.puntos, 10, 20);
+        game.ctx.restore();
+
+    }
+
+
+
+
+
+
+
+    // Event listener que detecta cuando se presiona una tecla
+    document.addEventListener("keydown",function (e) {
+        game.teclaPulsada = e.keyCode; // Almacena el código de la tecla presionada
+        game.tecla[e.keyCode] = true; // Marca la tecla como presionada en el array de teclas
+    });
+
+    // Event listener que detecta cuando se suelta una tecla
+    document.addEventListener("keyup",function (e) {
+        game.tecla[e.keyCode] = false; // Marca la tecla como no presionada en el array de teclas
+    });
+
+
+    // Polyfill para requestAnimationFrame
+    // Asegura compatibilidad con navegadores antiguos que no soportan requestAnimationFrame de forma nativa
+    window.requestAnimationFrame = (function() {
+        return window.requestAnimationFrame ||      // Versión estándar de requestAnimationFrame
+            window.webkitRequestAnimationFrame ||   // Versión para navegadores WebKit (Chrome, Safari antiguos)
+            window.mozRequestAnimationFrame ||      // Versión para navegadores Firefox antiguos
+            function(callback) {                    // Fallback usando setTimeout para navegadores muy antiguos
+                window.setTimeout(callback, 17);    // Ejecuta el callback después de ~17ms (aproximadamente 60 FPS)
+            };
+    })();
+
+
+
+    // Función que se ejecuta cuando se carga completamente la página
+    // Inicializa todos los elementos del juego: canvas, imágenes, enemigos y eventos
+    window.onload = function() {
+        game.canvas = document.getElementById("canvas"); // Obtiene el elemento canvas del DOM por su ID
+        if(game.canvas && game.canvas.getContext) {
+            game.ctx = game.canvas.getContext('2d'); // Obtiene el contexto de dibujo 2D del canvas
+            if (game.ctx) {
+
+                //sonidos
+
+                game.boing = document.getElementById("boing");
+                game.disparoJugador = document.getElementById("disparo");
+                game.intro = document.getElementById("intro");
+                game.fin = document.getElementById("fin");
+
+
+
+
+
+                game.imagen = new Image(); // Crea un nuevo objeto de imagen para el jugador (nave)
+                game.imagen.src = "imagenes/torre.fw.png"; // Establece la ruta de la imagen del jugador
+                game.caratula = true; // Activa la visualización de la carátula de inicio
+
+                // Carga la imagen del enemigo (invader)
+                game.imagenEnemigo = new Image(); // Crea un nuevo objeto de imagen para los enemigos
+                game.imagenEnemigo.src = "imagenes/invader.fw.png"; // Establece la ruta de la imagen del enemigo
+                game.imagenEnemigo.onload = function() { 
+                    // Cuando la imagen del enemigo se carga, crea una cuadrícula de enemigos (5 filas x 10 columnas)
+                    for(var i=0; i<5; i++){ // i controla las filas (5 filas de enemigos)
+                        for(var j=0; j<10; j++){ // j controla las columnas (10 enemigos por fila)
+                            // Crea un nuevo enemigo en la posición calculada: 100 + 40*j (x) y 30 + 45*i (y)
+                            game.enemigos_array.push(new enemigo(100 + 40*j, 30 + 45*i));
+                        }
+                    }
+                }
+            
+                caratula(); // Muestra la carátula del juego al cargar la página
+                // Agrega un event listener para detectar clics en el canvas (para iniciar el juego)
+                game.canvas.addEventListener("click", selecionar, false);
+
+            }else{
+                alert("No se soporta la etiqueta canvas"); // Muestra alerta si el navegador no soporta canvas
+            };
+        }
+    }
+    </script>
+
+
+</head>
+<body>
+    <h1>Rompecabezas</h1>
+    <canvas id="canvas" width="960" height="500">
+        tu navegador no soporta canvas de html5
+    </canvas>
+
+    <audio id="boing">
+        <source src="sonidos/boing.mp3">
+        <source src="sonidos/boing.ogg">
+    </audio>
+
+    <audio id="disparo">
+        <source src="sonidos/disparo.mp3">
+        <source src="sonidos/disparo.ogg">
+    </audio>
+
+    <audio id="intro">
+        <source src="sonidos/intro.mp3">
+        <source src="sonidos/intro.ogg">
+    </audio>
+
+    <audio id="fin">
+        <source src="sonidos/gameOver.mp3">
+        <source src="sonidos/gameOver.ogg">
+    </audio>
+
+
+
+
+
+
+
+
+
+</body>
+</html>
